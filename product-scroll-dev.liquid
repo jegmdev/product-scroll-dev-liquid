@@ -1,0 +1,356 @@
+{% comment %}
+  ============================================================
+  Sección: Product Scroll Dev
+  - Muestra productos en grid y scroll horizontal
+  - Efecto de hover mejorado para mostrar todas las imágenes de la galería
+    al pasar el cursor.
+  ============================================================
+{% endcomment %}
+
+{% assign collection_handle = section.settings.collection %}
+{% assign collection = collections[collection_handle] %}
+{% assign products = collection.products %}
+{% assign columns_desktop = section.settings.columns_desktop | default: 3 %}
+{% assign columns_mobile = section.settings.columns_mobile | default: '1' %}
+
+{% assign global_product_limit = section.settings.products_to_show | default: 10 %}
+{% assign rows_to_display = section.settings.rows_to_display | default: 3 %}
+{% assign product_limit_grid = rows_to_display | times: columns_desktop %}
+{% if product_limit_grid == 0 %}{% assign product_limit_grid = 1 %}{% endif %}
+
+{% schema %}
+{
+  "name": "Product Scroll Dev",
+  "settings": [
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Colección"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_horizontal_scroll",
+      "label": "Habilitar scroll horizontal",
+      "default": false,
+      "info": "Si se activa, los productos se mostrarán en una sola fila con scroll horizontal."
+    },
+    {
+      "type": "range",
+      "id": "products_to_show",
+      "label": "Cantidad de productos a mostrar",
+      "min": 1,
+      "max": 50,
+      "step": 1,
+      "default": 10,
+      "info": "Define la cantidad máxima de productos a mostrar en la sección."
+    },
+    {
+      "type": "range",
+      "id": "rows_to_display",
+      "label": "Número de filas a mostrar (solo en vista de cuadrícula)",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 3,
+      "info": "Define la cantidad de filas visibles. La cantidad total de productos se calculará en base a las columnas (solo aplica si el scroll horizontal está deshabilitado)."
+    },
+    {
+      "type": "range",
+      "id": "columns_desktop",
+      "label": "Columnas en escritorio (solo si scroll horizontal deshabilitado)",
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "default": 3
+    },
+    {
+      "type": "range",
+      "id": "columns_mobile",
+      "label": "Columnas en móvil (solo si scroll horizontal deshabilitado)",
+      "min": 1,
+      "max": 3,
+      "step": 1,
+      "default": 1
+    }
+  ],
+  "presets": [
+    {
+      "name": "Product Scroll Dev",
+      "category": "Productos"
+    }
+  ]
+}
+{% endschema %}
+
+<style>
+  /* ESTILOS GLOBALES / COMUNES PARA AMBOS MODOS (GRID Y SCROLL) */
+  .product-grid-wrapper,
+  .product-scroll-container {
+    width: 90%;
+    max-width: 1920px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  .product-card {
+    text-align: center;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+
+  /*
+    ============================================================
+    ESTILOS PARA EL EFECTO DE IMÁGENES AL PASAR EL CURSOR
+    ============================================================
+  */
+  .product-card .product-image-wrapper {
+    position: relative;
+    overflow: hidden;
+    padding-bottom: 100%;
+    height: 0;
+  }
+
+  .product-card .image-track {
+    display: flex;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.3s ease-in-out;
+  }
+
+  .product-card .image-track img {
+    flex-shrink: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: transform 0.3s ease-in-out;
+  }
+
+  .product-card:hover .image-track {
+    animation-play-state: running;
+  }
+
+  .product-title {
+    font-weight: bold;
+    margin-top: 10px;
+    font-size: 16px;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .product-price {
+    margin: 5px 0;
+  }
+
+  .product-price .original-price {
+    text-decoration: line-through;
+    color: #000;
+    margin-right: 10px;
+    font-size: 16px;
+  }
+
+  .product-price .sale-price {
+    color: #e32c2c;
+    font-weight: bold;
+  }
+
+  .buy-button {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background-color: #ed1d79;
+    color: white;
+    padding: 14px 16px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 12px;
+    transition: background-color 0.3s;
+  }
+
+  .buy-button:hover {
+    background-color: #fff;
+    border-color: #ed1d79;
+    border: 1px solid;
+    color: #ed1d79;
+  }
+
+  .cart-button {
+    width: 100%;
+    display: inline-block;
+    background-color: white;
+    color: #ec008c;
+    padding: 14px 16px;
+    border-radius: 4px;
+    border: 1px solid #ec008c;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 12px;
+  }
+
+  .cart-button:hover {
+    background-color: #fff;
+    border-color: #ed1d79;
+    border: 1px solid;
+    color: #ed1d79;
+  }
+
+  /* ESTILOS ESPECÍFICOS DE PRODUCT GRID (para cuando NO hay scroll horizontal) */
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat({{ columns_mobile }}, 1fr);
+    gap: 20px;
+    padding: 40px;
+  }
+
+  @media (min-width: 769px) {
+    .product-grid {
+      grid-template-columns: repeat({{ columns_desktop }}, 1fr);
+    }
+  }
+
+  /* ESTILOS ESPECÍFICOS PARA EL SCROLL HORIZONTAL */
+  {% if section.settings.enable_horizontal_scroll %}
+  .product-scroll-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+
+  .product-scroll {
+    display: flex;
+    gap: 10px;
+    padding: 20px;
+  }
+
+  .product-scroll .product-card {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  @media (min-width: 769px) {
+    .product-scroll .product-card {
+      width: calc(25% - 8px);
+    }
+  }
+  {% endif %}
+</style>
+
+{% if products.size > 0 %}
+  {% if section.settings.enable_horizontal_scroll %}
+    <div class="product-scroll-container">
+      <div class="product-scroll">
+        {% for product in products limit: global_product_limit %}
+          <div class="product-card" data-product-id="{{ product.id }}">
+            <a href="{{ product.url }}">
+              <div class="product-image-wrapper">
+                <div class="image-track" data-image-count="{{ product.images.size }}">
+                  {% for image in product.images %}
+                    <img src="{{ image | image_url: width: 500 }}" alt="{{ product.title }} image {{ forloop.index }}" loading="lazy">
+                  {% endfor %}
+                </div>
+              </div>
+            </a>
+            <h3 class="product-title">{{ product.title }}</h3>
+            <p class="product-price">
+              {% if product.compare_at_price > product.price %}
+                <span class="original-price">{{ product.compare_at_price | money }}</span>
+                <span class="sale-price">{{ product.price | money }}</span>
+              {% else %}
+                {{ product.price | money }}
+              {% endif %}
+            </p>
+            <form method="post" action="/cart/add">
+              <input type="hidden" name="id" value="{{ product.variants.first.id }}">
+              <button type="submit" class="buy-button" style="margin-top: 8px;">
+                {% render 'icon-cart' %}
+                AGREGAR AL CARRITO
+              </button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="product-grid-wrapper">
+      <div class="product-grid">
+        {% for product in products limit: product_limit_grid %}
+          <div class="product-card" data-product-id="{{ product.id }}">
+            <a href="{{ product.url }}">
+              <div class="product-image-wrapper">
+                <div class="image-track" data-image-count="{{ product.images.size }}">
+                  {% for image in product.images %}
+                    <img src="{{ image | image_url: width: 500 }}" alt="{{ product.title }} image {{ forloop.index }}" loading="lazy">
+                  {% endfor %}
+                </div>
+              </div>
+            </a>
+            <h3 class="product-title">{{ product.title }}</h3>
+            <p class="product-price">
+              {% if product.compare_at_price > product.price %}
+                <span class="original-price">{{ product.compare_at_price | money }}</span>
+                <span class="sale-price">{{ product.price | money }}</span>
+              {% else %}
+                {{ product.price | money }}
+              {% endif %}
+            </p>
+            <form method="post" action="/cart/add">
+              <input type="hidden" name="id" value="{{ product.variants.first.id }}">
+              <button type="submit" class="buy-button" style="margin-top: 8px;">
+                {% render 'icon-cart' %}
+                AGREGAR AL CARRITO
+              </button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+{% else %}
+  <p>No hay productos disponibles en esta colección.</p>
+{% endif %}
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const productCards = document.querySelectorAll('.product-card');
+
+    productCards.forEach(card => {
+      const imageTrack = card.querySelector('.image-track');
+      const imageCount = parseInt(imageTrack.dataset.imageCount, 10);
+      
+      if (imageCount > 1) {
+        let currentImageIndex = 0;
+        let intervalId;
+
+        function updateImage() {
+          const newTransform = `translateX(-${currentImageIndex * 100}%)`;
+          imageTrack.style.transform = newTransform;
+          currentImageIndex = (currentImageIndex + 1) % imageCount;
+        }
+
+        card.addEventListener('mouseenter', function() {
+          // Inicia el carrusel al pasar el mouse
+          if (!intervalId) {
+            currentImageIndex = 0; // Reinicia el índice al entrar
+            updateImage();
+            intervalId = setInterval(updateImage, 1500); // Cambia de imagen cada 1.5 segundos
+          }
+        });
+
+        card.addEventListener('mouseleave', function() {
+          // Detiene el carrusel y regresa a la primera imagen al salir
+          clearInterval(intervalId);
+          intervalId = null;
+          imageTrack.style.transform = 'translateX(0)';
+          currentImageIndex = 0;
+        });
+      }
+    });
+  });
+</script>
